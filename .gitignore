@@ -1,0 +1,61 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.secret
+
+# Python virtual environments, caches & build outputs
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.hypothesis/
+*.egg-info/
+.eggs/
+build/
+dist/
+wheels/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Local runtime, Docker overrides & benchmark outputs
+data/
+/audit/
+audit/
+*.log
+benchmark-results.json
+compose.override.yaml
+docker-compose.override.yml
+
+# Local developer & AI tooling artifacts
+.agents/
+.aider-desk/
+.claude/
+.cursor/
+.gemini/
+graphify-out/
+skills-lock.json
+
+# Editors & IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS metadata
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+desktop.ini

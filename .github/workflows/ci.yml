@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 3s
+          --health-timeout 2s
+          --health-retries 10
+        # Configure AOF durability so WAITAOF succeeds in test_real_redis_state_and_quotas.
+        # GitHub Actions service containers override command via entrypoint args in `options`
+        # isn't needed when we configure AOF via redis-cli before pytest.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e . -r requirements-dev.txt ruff
+      - name: Lint with ruff
+        run: ruff check firewall benchmarks tests
+      - name: Enable Redis AOF and noeviction for durable state tests
+        run: |
+          python -c "
+          import time, redis
+          r = redis.from_url('redis://localhost:6379/0')
+          r.config_set('appendonly', 'yes')
+          r.config_set('appendfsync', 'always')
+          r.config_set('maxmemory-policy', 'noeviction')
+          for _ in range(50):
+              info = r.info('persistence')
+              if info.get('aof_enabled') == 1 and info.get('aof_rewrite_in_progress') == 0:
+                  break
+              time.sleep(0.1)
+          assert r.info('persistence').get('aof_enabled') == 1
+          "
+      - name: Run full pytest suite (0 skips)
+        env:
+          TEST_REDIS_URL: redis://localhost:6379/0
+        run: pytest -v -rs --strict-markers
+
+  compose-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install client dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+      - name: Start Compose stack
+        run: docker compose up -d --build --wait
+      - name: Verify readiness and Compose isolation smoke suite
+        run: |
+          python -c "import urllib.request, json; data = json.loads(urllib.request.urlopen('http://127.0.0.1:8000/ready').read()); assert data['ready'] is True, data"
+          python -m benchmarks.smoke verify-compose
+      - name: Tear down Compose stack
+        if: always()
+        run: docker compose down -v

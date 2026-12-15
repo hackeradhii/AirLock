@@ -1,0 +1,123 @@
+name: airlock
+
+services:
+  secrets:
+    build: .
+    command: [python, -m, firewall.demo_secrets]
+    network_mode: none
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - gateway-secrets:/gateway-secrets
+      - benchmark-secrets:/benchmark-secrets
+      - tool-secret:/tool-secret
+  gateway:
+    build: .
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8000}:8000"
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      DOWNSTREAM_URL: http://tools:8001
+      METADATA_BATCH: "1"
+      DOWNSTREAM_TOKEN_FILE: /tool-secret/token
+      RUNTIME_TOKENS_FILE: /gateway-secrets/runtime
+      BENCHMARK_RUNTIME_TOKENS_FILE: /benchmark-secrets/runtime
+      OPERATOR_TOKEN_FILE: /gateway-secrets/operator
+      AUDIT_HMAC_KEYS_FILE: /gateway-secrets/audit_keys
+      AUDIT_DIR: /audit
+      BENCHMARK_TIMINGS: "1"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    volumes:
+      - gateway-secrets:/gateway-secrets:ro
+      - benchmark-secrets:/benchmark-secrets:ro
+      - tool-secret:/tool-secret:ro
+      - audit:/audit
+    networks: [gateway-client, tool-backend, policy-state]
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
+      tools:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+  tools:
+    build: .
+    command: [uvicorn, "firewall.demo_tools:app", --host, "0.0.0.0", --port, "8001", --no-access-log]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      DOWNSTREAM_TOKEN_FILE: /tool-secret/token
+    volumes:
+      - tool-secret:/tool-secret:ro
+    networks: [tool-backend]
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+  redis:
+    image: redis:7.4-alpine
+    command: [redis-server, --appendonly, "yes", --appendfsync, always, --maxmemory-policy, noeviction]
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - redis-data:/data
+    networks: [policy-state]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+  benchmark:
+    profiles: [benchmark]
+    build: .
+    command: [python, -m, benchmarks.run]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      GATEWAY_URL: http://gateway:8000
+      DOWNSTREAM_URL: http://tools:8001
+      DOWNSTREAM_TOKEN_FILE: /tool-secret/token
+      RUNTIME_TOKENS_FILE: /benchmark-secrets/runtime
+    volumes:
+      - tool-secret:/tool-secret:ro
+      - benchmark-secrets:/benchmark-secrets:ro
+    networks: [tool-backend]
+    depends_on:
+      gateway:
+        condition: service_healthy
+  runtime-check:
+    profiles: [verification]
+    build: .
+    command: [python, -m, benchmarks.smoke, runtime]
+    security_opt:
+      - no-new-privileges:true
+    environment: [DEMO_TOKEN, PRIVATE_TOOL_IP]
+    networks: [gateway-client]
+    depends_on:
+      gateway:
+        condition: service_healthy
+
+networks:
+  gateway-client:
+  tool-backend:
+    internal: true
+  policy-state:
+    internal: true
+
+volumes:
+  gateway-secrets:
+  benchmark-secrets:
+  tool-secret:
+  audit:
+  redis-data:
