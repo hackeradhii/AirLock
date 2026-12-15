@@ -1,12 +1,15 @@
 <div align="center">
 
-# AIRLOCK
+<p>
+  <img src="docs/assets/banner.jpg" alt="Airlock — Inline MCP Agent Firewall" width="100%">
+</p>
 
 ### Inline MCP Tool-Execution Firewall for Autonomous Support Agents
 
 Deterministic policy enforcement, order-independent taint tracking, DLP, fail-closed audit durability, and sub-millisecond advisory prompt-injection inspection — all under **40 ms added p95 latency**.
 
 <p>
+  <a href="https://github.com/hackeradhii/AirLock/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/hackeradhii/AirLock/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI" alt="CI Status"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI">
   <img src="https://img.shields.io/badge/Redis-7.4%20AOF-DC382D?style=for-the-badge&logo=redis&logoColor=white" alt="Redis 7.4 AOF">
@@ -322,7 +325,8 @@ airlock/
 │   ├── test_gateway.py           # Policy (56 cases), quotas, CORS, readiness, audit & Redis AOF tests
 │   ├── test_classifier.py        # Sliding-window padded injection, protocol & accuracy tests
 │   └── test_triage_agent.py      # End-to-end TriageAgentClient MCP integration flows
-├── docs/                         # Formal architecture & design documentation
+├── docs/                         # Formal architecture, design docs & media assets
+│   ├── assets/banner.jpg         # GitHub README hero & social preview banner
 │   ├── architecture.md           # Release 1 operating contract, decisions & review summary
 │   └── design-brief.md           # Problem statement, execution boundary & Release 1 proof criteria
 ├── .github/workflows/ci.yml      # GitHub Actions CI (ruff, 0-skip Redis AOF pytest, Compose smoke)
